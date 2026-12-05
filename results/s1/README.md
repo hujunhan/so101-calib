@@ -1,0 +1,165 @@
+# S1: servo identification (2026-11-06)
+
+The full S1 write-up, moved here from the main [README](../../README.md), which keeps the summary. The
+generated reports next to this file have every table and plot.
+
+## S1a: servo timing and static error at one pose
+
+`so101-servo run` holds the arm at a test pose (`[0, -34, 34, 34, 0]` deg, tool ~29 cm out, ~13 cm up) and
+moves one joint at a time: steps of 0.5-1.5 deg, then 4 deg sines at 0.2-1.0 Hz. Commands go out at 30 Hz.
+`SafeArm.follow(dense=True)` reads the arm every 1.0 ms in between (median). Report:
+[servo_20261106_184915.md](servo_20261106_184915.md).
+
+| Joint | First motion after a step (ms) | Error at sine top / bottom (deg) | Center (static offset) | Half-width (band) |
+|---|---:|---:|---:|---:|
+| shoulder_pan | 56 | +0.37 / -0.43 | -0.03 | 0.40 |
+| shoulder_lift | 48 | -0.07 / -1.66 | -0.87 | 0.80 |
+| elbow_flex | 55 | -0.07 / -3.01 | -1.54 | 1.47 |
+| wrist_flex | 53 | +0.17 / -0.83 | -0.33 | 0.50 |
+| wrist_roll | 52 | +0.46 / -0.37 | +0.04 | 0.41 |
+
+Error = commanded - measured at the turning points of the sine. These errors are the same at 0.2-1.0 Hz, so
+they are static and do not come from delay.
+
+1. The servo first moves 50-55 ms after a command on every joint, and is halfway at about 70 ms. M1's "100 ms
+   delay" was this plus half a tick from the staircase command (17 ms) plus the deadband below.
+2. Every joint has a band of about +-0.4 deg where it stops and stays. Pan and roll carry no gravity load and
+   show the band alone. 0.5 deg steps often do not move the joint at all.
+3. Under gravity the band is offset and wider. Moving with gravity, lift, elbow and wrist reach the command.
+   Moving against it they stop short: the elbow by 3.0 deg, the lift by 1.7 deg. M1's single "0.9 deg sag"
+   number averaged over this. At M1's drawing start pose the elbow error was -1.7 to -1.9 deg, the same sign
+   and size as here.
+4. The deadband makes a speed-dependent lag. The command must get ~0.4 deg ahead before the servo moves: 90 ms
+   at 5 deg/s, 18 ms at 25 deg/s. This is why the sine "delay" grows at low frequency (wrist_roll: 157 ms at
+   0.2 Hz, 111 ms at 1 Hz). On the elbow the sine fit no longer looks like a delay at all.
+
+The servos ran with LeRobot's position gain P = 16 (factory 32; LeRobot lowered it "to avoid shakiness").
+
+### Same test at P = 32
+
+Report: [servo_20261106_185955_p32.md](servo_20261106_185955_p32.md).
+
+| Joint | Center P16 -> P32 (deg) | Half-width P16 -> P32 | Error against gravity P16 -> P32 | First motion (ms) | Rest jitter P32 (deg p-p) |
+|---|---:|---:|---:|---:|---:|
+| shoulder_pan | -0.03 -> -0.03 | 0.40 -> 0.09 | - | 56 -> 49 | 0.00 |
+| shoulder_lift | -0.87 -> -0.41 | 0.80 -> 0.27 | -1.66 -> -0.68 | 48 -> 47 | 0.00 |
+| elbow_flex | -1.54 -> -0.81 | 1.47 -> 0.74 | -3.01 -> -1.55 | 55 -> 50 | 0.00 |
+| wrist_flex | -0.33 -> -0.15 | 0.50 -> 0.26 | -0.83 -> -0.41 | 53 -> 40 | 0.00 |
+| wrist_roll | +0.04 -> +0.03 | 0.41 -> 0.16 | - | 52 -> 45 | 0.09 (one count) |
+
+Doubling P halves the gravity error (elbow 3.0 -> 1.55 deg, lift 1.7 -> 0.7 deg). That is what a proportional
+servo should do: the torque that holds the arm needs half the error.
+
+The rest band also shrinks, by 2-4x. Before the run I expected it would not, after a report of a built-in
+10-count deadband on the STS3215 ([SO-ARM100 #134](https://github.com/TheRobotStudio/SO-ARM100/issues/134)).
+On these servos (`CW_Dead_Zone` = `CCW_Dead_Zone` = 1 count) the band depends on the gain, so it is mostly
+friction against P x error. A fixed deadband would not change with P.
+
+No oscillation at rest and no temperature rise in the 4 min run (32-34 C before and after). Holding torque
+against gravity is the same at any P (only the error needed to make it changes), so steady heating should not
+change. Oscillation would, and none showed.
+
+One sign of less damping: shoulder_pan, which turns the whole arm, overshoots 1.5 deg steps by up to ~0.35 deg
+and then drifts back. The other joints do not. The sine "delay" drops from ~115 to ~78 ms at 1 Hz on pan and
+roll, because the band the command must cross first is smaller.
+
+## S1b: static error over the workspace (P = 32)
+
+`so101-statics run` visits 16 poses chosen to spread the gravity torques (tool 12-44 cm forward, 9-51 cm up;
+`so101-statics preview` renders them to [statics_poses.png](statics_poses.png)). At each pose every arm joint
+approaches from 3 deg above and from 3 deg below, twice, settles, and is read for 1 s. The holding torque tau
+of each joint comes from the URDF masses (Pinocchio). Report: [statics_20261106_192427.md](statics_20261106_192427.md).
+
+Model: error (command - measured) = c * tau + side * (b + k * |tau|) + o, with side = +1 from above, -1 from below.
+
+| Joint | c (deg/N m) | Band b + k\|tau\| (deg) | o (deg) | RMS error before | after (constant band) | after |
+|---|---:|---|---:|---:|---:|---:|
+| shoulder_pan | - | 0.12 | -0.01 | 0.14 | - | 0.07 |
+| shoulder_lift | 1.65 | 0.09 + 0.68 \|tau\| | +0.10 | 0.62 | 0.18 | 0.09 |
+| elbow_flex | 2.14 | 0.03 + 1.25 \|tau\| | +0.22 | 0.66 | 0.14 | 0.08 |
+| wrist_flex | 2.14 | 0.13 + 0.66 \|tau\| | +0.11 | 0.21 | 0.06 | 0.05 |
+| wrist_roll | - | 0.14 | -0.02 | 0.15 | - | 0.05 |
+
+One compliance per joint (1.65-2.14 deg/N m) and the URDF torques explain the error at all 16 poses, including
+where the shoulder torque changes sign. What is left is 0.05-0.09 deg RMS, about one encoder count
+(0.088 deg). Each pose was held to within 0.03 deg (std).
+
+The band grows with the load. With a constant band the fit leaves 0.14-0.18 deg RMS on lift and elbow; letting
+the half-width grow with |tau| halves that. Gear friction grows with the torque the gears carry. On the elbow
+the band is almost all load-dependent (0.03 + 1.25 |tau|): moving with gravity the joint nearly reaches the
+command (slope 2.14 - 1.25 = 0.9 deg/N m), moving against it it stops short (3.4 deg/N m).
+
+This agrees with S1a. At the S1a test pose (elbow tau = -0.43 N m) the model gives -0.71 deg center and
+0.57 deg half-width for the elbow. The S1a sines at P = 32 gave -0.81 and 0.74 (measured while moving).
+
+Smaller points:
+
+- The constant offsets o (+0.10 to +0.22 deg) are small but not zero. A torque offset the URDF does not have
+  (cables) could cause them. Not investigated.
+- The servo's Present_Load register follows the model torque on the shoulder (r = -0.84) but only loosely on
+  the elbow and wrist (-0.41, -0.53). The model torque is the better input.
+- One temperature read of 41 C on wrist_roll was a single glitch (35 C before and after); all servos stayed at
+  32-36 C.
+
+### With a 100 g payload
+
+Same 16 poses with a 99.7 g box (9 x 6.5 x 1.8 cm) taped flat to the outside of the fixed jaw, its end flush
+with the jaw tip. Its centre of mass enters the torque model as a point mass at (-3.4, 0, -5.9) cm in the
+gripper frame. The payload widens the torque range by about half (lift down to -1.06 N m, elbow -0.70, wrist
+-0.24). Report: [statics_20261106_214336_100g.md](statics_20261106_214336_100g.md).
+
+Test: the model fitted without the payload, applied to the payload run with the new torques.
+
+| Joint | RMS error | no-payload model | its mean residual | refit on both runs | c, both runs (deg/N m) |
+|---|---:|---:|---:|---:|---:|
+| shoulder_pan | 0.17 | 0.08 | +0.01 | 0.07 | - |
+| shoulder_lift | 0.84 | 0.14 | +0.04 | 0.11 | 1.62 |
+| elbow_flex | 0.91 | 0.21 | +0.14 | 0.11 | 1.79 |
+| wrist_flex | 0.34 | 0.08 | +0.04 | 0.06 | 1.81 |
+| wrist_roll | 0.16 | 0.06 | +0.01 | 0.06 | - |
+
+The model carries over to a load it was not fitted on: 0.84-0.91 deg RMS on lift and elbow drop to
+0.14-0.21 deg. So the error is the servo's response to torque and is not tied to those poses.
+
+Without the payload the elbow compliance was overestimated (2.14), because its torque spanned only -0.45 to
+-0.15 N m. The payload run alone gives 1.98 and both runs together 1.79, leaving 0.11 deg RMS. Fitted on both
+runs, the three gravity joints have similar compliances (1.6-1.8 deg/N m). Pan and roll are unchanged (band
+0.12-0.16 deg), as expected without gravity torque. Temperatures 32-36 C; one 42 C read on wrist_roll was
+again a single glitch. S1c uses the fit on both runs.
+
+## S1c: feed-forward compensation on M1's circle (P = 32)
+
+`so101-track run` draws M1's circle (radius 3.6 cm, plane 20 cm in front of the base, in the air) with four
+command variants, each adding one part of the S1 model, at 2 and 5 cm/s, interleaved, twice (16 circles, all
+complete). The model is fitted on both S1b runs ([servo_model.json](servo_model.json)). The arm is read about
+every 1 ms and compared with the target at the time of each read. M1 read once per tick, right after the
+command, which added a tick of apparent lag. Tool positions are FK of the measured and the target joints, so
+this measures how well the servos follow; absolute accuracy is S2. Report:
+[track_20261106_215728.md](track_20261106_215728.md).
+
+| Variant | Command | 2 cm/s median / max (mm) | 5 cm/s median / max (mm) | Predicted median (virtual servo) |
+|---|---|---:|---:|---:|
+| none | target (M1) | 2.0 / 5.4 | 3.8 / 6.8 | 2.3 / 4.6 |
+| spring | + c tau + o | 2.0 / 4.1 | 4.2 / 5.5 | 2.4 / 4.8 |
+| band | + side (b + k \|tau\|) | 1.4 / 2.5 | 3.5 / 4.6 | 1.6 / 4.1 |
+| full | the above, 80 ms ahead | 0.6 / 1.8 | 0.7 / 1.7 | 0.2 / 0.5 |
+
+Full compensation cuts the tracking error 3-5x: median 2.0 -> 0.6 mm at 2 cm/s, 3.8 -> 0.7 mm at 5 cm/s; the
+max 5.4-6.8 -> 1.7-1.8 mm. With it the error hardly depends on speed.
+
+`so101-track plan` predicted the ranking and roughly the size beforehand. It runs the commands through a
+virtual servo (the S1 model with a 65 ms delay). The real arm matches it within 0.5 mm, except that "full"
+stays at 0.6-0.7 mm instead of 0.2-0.5. That gap is what the model does not have.
+
+The parts do different jobs. spring removes the constant offset (mean tool offset 1.0-1.4 -> 0.3 mm, mostly
+vertical) and halves the static error after stopping (0.93 -> 0.40 deg). At this pose the sag is small (elbow
+0.4 deg) and the delay dominates while moving, so the median does not change. band removes the error that
+flips with direction. Only the lead removes the delay, which is most of the error at 5 cm/s.
+
+The lead is slightly long. The residual delay is -18 ms (2 cm/s) and -10 ms (5 cm/s), so 65-70 ms would fit
+better (realigned medians 0.45-0.5 mm; not run).
+
+Repeats agree within 0.05 mm. wrist_roll, which does not move on the circle, stays 0.15 deg off: it rests in
+its band where move_to left it (no motion, so no side to compensate). Temperatures 36-38 C. Even without
+compensation the numbers are better than M1's (circle 3.8 / 6.1 mm median), because of P = 32 and reads that
+do not add a tick of lag.
