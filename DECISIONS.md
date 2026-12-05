@@ -31,7 +31,7 @@ Format: date, decided, why, options. Open questions inherited from the series pl
   default stays 16.
 - **Why:** S1a showed a +-0.4 deg rest band on every joint and up to 3 deg of one-sided error against gravity.
   A position servo makes torque from error times gain, so both should shrink with a higher P. S1b and S1c
-  depend on P, so measuring them at a gain we then change would be wasted.
+  depend on P, so measuring them at a gain I then change would be wasted.
 - **Options:** A/B at P = 32 first; S1b at P = 16 as planned (matches LeRobot's default, which M3 will use).
 - **Watch:** oscillation at rest (jitter column) and temperature after each joint.
 
@@ -104,7 +104,7 @@ Format: date, decided, why, options. Open questions inherited from the series pl
 - **Decided:** use the ZED 2 as a plain UVC camera (2560x720 side by side, left half = left eye), like
   LeRobot's OpenCV cameras that M3 will record with. No ZED SDK. The factory calibration
   (`SN<serial>.conf`, downloaded once from calib.stereolabs.com with my consent) is kept in the
-  git-ignored `captures/zed/` and compared with our own ChArUco calibration; the serial is never committed.
+  git-ignored `captures/zed/` and compared with my own ChArUco calibration; the serial is never committed.
 - **Why:** M3 records through LeRobot's OpenCV cameras, so that is the path that has to be right. The SDK
   (neural depth, tracking) is a closed multi-GB CUDA dependency; Ubuntu 24.04 + CUDA 13 builds exist, but one
   report has the tools and Python API failing with a ZED 2i on that setup. S5's click-to-point needs no depth

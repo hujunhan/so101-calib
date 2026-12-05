@@ -189,7 +189,7 @@ reading reach 99 deg against a 96.6 deg range.
 | A physical servo model (spring + load-dependent band) | transfers to a payload it did not see (0.84-0.91 -> 0.14-0.21 deg) | per-pose lookup; a single sag number (M1) |
 | Stop S2 (touches) | residual random per touch (3.5 mm), pointer slid 8.7 mm between runs; hand forces bend the arm | more touches; teleop touches (tried twice) |
 | iPad as the target, pixel exact | no printer; exact and flat; one board for S2-S5 | printed board; rigid board (not available) |
-| ZED over UVC with its factory calibration | the path M3's recordings use; factory parameters predict our data as well as our own fit | the ZED SDK (closed, multi-GB, CUDA) |
+| ZED over UVC with its factory calibration | the path M3's recordings use; factory parameters predict my data as well as my own fit | the ZED SDK (closed, multi-GB, CUDA) |
 | Hand-eye by reprojection, Park only as a start | corner pixels are what the camera measures; joint offsets fit in the same model | closed forms alone (Tsai, Park, Daniilidis) |
 | ZED through the shared board | no marker on the gripper; the board's base pose is known from the wrist | gripper marker seen by the ZED |
 | Keep only the elbow offset | as good as three offsets on a left-out run, and known to 0.1 deg; lift and wrist trade with the camera mount | all three offsets (first run's choice) |
@@ -254,9 +254,9 @@ from so101_calib.handeye_cli import zed_left
 p = ray_plane(np.array([[u, v]]), zed_left(), Z, table_z)[0]
 ```
 
-- **M3** records through LeRobot, whose readings are unchanged; the joint map's offset matters where M3 uses
+- M3 records through LeRobot, whose readings are unchanged; the joint map's offset matters where M3 uses
   so101-core's kinematics (twin, evaluation). The ZED and wrist camera poses let images be related to the arm.
-- **M5** (classical pipeline) uses the whole chain: ZED pixel -> ray -> table point -> IK -> compensated
+- M5 (classical pipeline) uses the whole chain: ZED pixel -> ray -> table point -> IK -> compensated
   command. The budget says what to expect: ~1-2 mm per term near the calibrated region, more in far poses.
 - The servo model (`results/s1/servo_model.json`, `compensation.ServoModel`) applies to any static target.
 
