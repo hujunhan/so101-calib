@@ -1,6 +1,6 @@
 """S2: joint zero offsets from touches on an iPad dot grid.
 
-Torque off, the user guides a pointer fixed to the gripper onto dots of a grid shown on an iPad; each touch
+Torque off, a pointer fixed to the gripper is guided by hand onto dots of a grid shown on an iPad; each touch
 records the joint angles. If the model is right, the pointer tip (forward kinematics) is at the dot:
 
     FK(q + delta, p) = R d_i + t
@@ -42,7 +42,7 @@ ROLL_TURN = 60.0  # deg
 @dataclass(frozen=True)
 class Touch:
     dot: str
-    pitch_deg: float  # how the user should hold the pointer (a guide: the recorded joints are what counts)
+    pitch_deg: float  # how to hold the pointer (a guide: the recorded joints are what counts)
     roll_deg: float
 
 

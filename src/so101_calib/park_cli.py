@@ -11,8 +11,8 @@ servo can hunt there. Standing up (lift -90, elbow -30, wrist 10: upper arm back
     so101-park approach POWERED: moves between a working pose (one of S5's views), rest and the park pose,
                         reading the joints densely; where along each move does a joint shake, and how much
 
-Held still, no joint moved by one encoder step (0.09 deg) at rest or parked (2026-11-07): the shaking the user
-sees comes on the way to rest, which `approach` records.
+Held still, no joint moved by one encoder step (0.09 deg) at rest or parked (2026-11-07): the shaking I saw
+comes on the way to rest, which `approach` records.
 """
 
 import argparse

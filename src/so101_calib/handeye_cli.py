@@ -154,7 +154,7 @@ def ask_yes(msg: str) -> bool:
 
 
 def teach(arm, wrist: Grabber, intr) -> np.ndarray | None:
-    """Limp arm: the user poses it so the wrist camera sees the whole board, then presses space."""
+    """Limp arm, posed by hand so the wrist camera sees the whole board; space takes the pose."""
     det = ch.detector()
     print(
         "Move the LIMP arm so the wrist camera sees the whole board from ~25 cm, gripper pointing down at it."
