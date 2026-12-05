@@ -1,38 +1,36 @@
 # so101-calib design
 
-Why this package looks the way it does, how its parts fit together, and which parts matter most. State as of
-2026-11-07, end of M2. Results are in the [README](../README.md); the theory behind each method is in
-[THEORY.md](THEORY.md); the decision log, with dates and the options weighed, is
-[DECISIONS.md](../DECISIONS.md).
+How the M2 code is organised, as of 2026-11-07 (end of M2). Results: [README](../README.md). Theory:
+[THEORY.md](THEORY.md). Dated decisions with the options I weighed: [DECISIONS.md](../DECISIONS.md).
 
 ## 1. What it is for
 
 M2 of the SO-101 series. It sits on [so101-core](https://github.com/hujunhan/so101-core) (M0: robot model,
 units, joint map, safe hardware access) and [so101-kinematics](https://github.com/hujunhan/so101-kinematics)
 (M1: Pinocchio forward kinematics and IK). M1 ended with two open problems: the servos lag and sag, and the
-model disagrees with the arm (10 cm on the table read as 8.66 cm). M2 answers:
+model disagrees with the arm (10 cm on the table read as 8.66 cm). M2 covers four questions:
 
-1. **How do the servos follow a command, and can we correct for it?** (S1: identification, a static model,
-   feed-forward.)
-2. **Where are the cameras?** (S3: intrinsics; S4: the wrist camera on the gripper, the ZED in the base frame.)
-3. **How wrong is the arm's model, and can it be fixed?** (S2 tried touches and stopped; S4 measured the joint
-   zeros with the camera; the elbow was 7.3 deg off and is now in so101-core's joint map.)
-4. **How far is a point picked in the ZED image from where the tool goes, and why?** (S5: error budget, demo.)
+1. How the servos follow a command, and how to correct for it. S1: identification, a static model,
+   feed-forward.
+2. Where the cameras are. S3: intrinsics; S4: the wrist camera on the gripper, the ZED in the base frame.
+3. How wrong the arm's model is. S2 tried touches and stopped; S4 measured the joint zeros with the camera; the
+   elbow was 7.3 deg off and is now in so101-core's joint map.
+4. How far a point picked in the ZED image is from where the tool goes, and why. S5: error budget, demo.
 
-It deliberately does **not** record demonstrations or learn (M3), and does not plan grasps (M5). What it hands
-to them is a set of YAML files (section 8).
+Recording demonstrations and learning are M3; grasp planning is M5. M2 hands them a set of YAML files
+(section 8).
 
 ## 2. Design goals
 
 | Goal | What it means in the code |
 |---|---|
-| **Measure, then model, then check on data the model did not see** | Every model is chosen by a held-out test: k-fold over views, leave one run or placement out, a payload run for the servo model, a second run for the offsets. The fitted error is never the argument. |
-| **The user's time is the scarce resource** | Few, simple physical steps: the iPad shows the targets (no printing); views are taken automatically; poses are planned, not taught one by one; one taught pose per hand-eye run. |
-| **Hardware only through `SafeArm`** | Every motion goes through so101-core's safety filter (limits, step cap, stall watch). Every powered command first prints a plan and preflight, asks for `yes`, and asks for Enter before releasing torque. Plans are collision-checked in MuJoCo, with the iPad as a box. |
-| **Pixels are the measurement** | Camera fits minimize reprojection error over every corner; closed forms (Zhang, Park) only start them. |
-| **Physics in the model** | The servo model is a spring plus a friction band with URDF torques, not a lookup table; the board is flat on the table; one table height for all placements. Constraints remove what the data cannot tell apart. |
-| **Testable without hardware** | Each fit is tested on synthetic data with known answers (camera, hand-eye with offsets, two placements, ZED from placements, leave-one-out); planners are tested offline. 44 tests, no hardware. |
-| **Public repo** | Raw images (they show the room) stay in the git-ignored `captures/`; `results/` holds numbers, reports and reviewed plots. No serial numbers. |
+| Model selection | Every model is chosen by a held-out test: k-fold over views, leave one run or placement out, a payload run for the servo model, a second run for the offsets. The fitted error alone does not decide. |
+| Setup effort | Few, simple physical steps for me at the arm: the iPad shows the targets (no printing); views are taken automatically; poses are planned instead of taught one by one; one taught pose per hand-eye run. |
+| Hardware access | Every motion goes through so101-core's `SafeArm` safety filter (limits, step cap, stall watch). Every powered command first prints a plan and preflight, asks for `yes`, and asks for Enter before releasing torque. Plans are collision-checked in MuJoCo, with the iPad as a box. |
+| Fit objective | Camera fits minimize reprojection error over every corner; closed forms (Zhang, Park) only give the start. |
+| Model structure | The servo model is a spring plus a friction band with URDF torques (no lookup table); the board is flat on the table; one table height for all placements. Constraints remove what the data cannot tell apart. |
+| Tests | Each fit is tested on synthetic data with known answers (camera, hand-eye with offsets, two placements, ZED from placements, leave-one-out); planners are tested offline. 44 tests, no hardware. |
+| Public repo | Raw images (they show the room) stay in the git-ignored `captures/`; `results/` holds numbers, reports and reviewed plots. No serial numbers. |
 
 ## 3. Architecture
 
@@ -104,7 +102,7 @@ flow (plan, run, fit/analyze). The split lets every fit run in tests and on save
 
 ```mermaid
 flowchart LR
-    zb["ZED sees the board<br/>(before)"] --> teach["user poses the limp arm<br/>(wrist camera sees the board)"]
+    zb["ZED sees the board<br/>(before)"] --> teach["limp arm posed by hand<br/>(wrist camera sees the board)"]
     teach --> a["stage A: 8 small moves<br/>around the taught pose"]
     a --> f1["first fit<br/>(Park start + reprojection)"]
     f1 --> plan["stage B: 16-20 poses<br/>random around it, predicted to see the board<br/>(jaws masked), collision-checked with the iPad"]
@@ -138,12 +136,12 @@ flowchart LR
 
 ### 4.3 Protection before and during motion
 
-1. **Plan and preflight, offline**: every route is the exact sequence of commands `move_to` will send; each is
+1. Plan and preflight, offline. Every route is the exact sequence of commands `move_to` will send; each is
    checked in MuJoCo (arm self-collision, the floor plane, the iPad box with a margin) and for the tool's height
    above the board. A failing preflight stops the run before torque goes on.
-2. **Ask**: `yes` before torque, Enter before releasing it (the user supports the arm).
-3. **so101-core's filter**: limits (now reading-aware), a step cap per command, stall detection.
-4. **Settling**: views are taken after the arm settles and the joints are read (mean of 10 reads), with a frame
+2. Ask: `yes` before torque, Enter before releasing it (I support the arm).
+3. so101-core's filter: limits (now reading-aware), a step cap per command, stall detection.
+4. Settling: views are taken after the arm settles and the joints are read (mean of 10 reads), with a frame
    newer than the reads.
 
 ## 5. Key pieces
@@ -152,7 +150,7 @@ flowchart LR
 
 `error = c * tau + side * (b + k |tau|) + o` per joint, `tau` from Pinocchio's gravity on the URDF masses (plus
 an optional payload). Fitted on 16 poses x 5 joints x 2 sides, it is the input to feed-forward (S1c) and to the
-demo's stop (S5). It is a physical model on purpose: it transfers to loads and poses it did not see.
+demo's stop (S5). It is a physical model so that it transfers to loads and poses it did not see.
 
 ### 5.2 The hand-eye fit (`handeye.fit`)
 
@@ -192,7 +190,7 @@ reading reach 99 deg against a 96.6 deg range.
 | Stop S2 (touches) | residual random per touch (3.5 mm), pointer slid 8.7 mm between runs; hand forces bend the arm | more touches; teleop touches (tried twice) |
 | iPad as the target, pixel exact | no printer; exact and flat; one board for S2-S5 | printed board; rigid board (not available) |
 | ZED over UVC with its factory calibration | the path M3's recordings use; factory parameters predict our data as well as our own fit | the ZED SDK (closed, multi-GB, CUDA) |
-| Hand-eye by reprojection, Park only as a start | pixels are the measurement; joint offsets fit in the same model | closed forms alone (Tsai, Park, Daniilidis) |
+| Hand-eye by reprojection, Park only as a start | corner pixels are what the camera measures; joint offsets fit in the same model | closed forms alone (Tsai, Park, Daniilidis) |
 | ZED through the shared board | no marker on the gripper; the board's base pose is known from the wrist | gripper marker seen by the ZED |
 | Keep only the elbow offset | as good as three offsets on a left-out run, and known to 0.1 deg; lift and wrist trade with the camera mount | all three offsets (first run's choice) |
 | Offset into so101-core's joint map | every later program gets the corrected model; LeRobot's calibration and datasets unchanged | recalibrating LeRobot (the same asymmetric range gives the same zero) |
@@ -236,10 +234,8 @@ reading reach 99 deg against a 96.6 deg range.
 - `tools/ipad_charuco.html`, `tools/ipad_grid.html`: the iPad pages (also published as artifacts).
 - `captures/` (git-ignored): raw images and joint angles of S3-S5.
 
-### If you read only three files
-
-`statics.py` (the servo model), `handeye.py` (the camera and joint calibration), `budget.py` (from a pixel to
-a point, and how wrong that is).
+To read the code, start with `statics.py` (the servo model), `handeye.py` (camera and joint calibration) and
+`budget.py` (from a pixel to a point, and the error of that).
 
 ## 8. How later repos use it
 
@@ -266,13 +262,14 @@ p = ray_plane(np.array([[u, v]]), zed_left(), Z, table_z)[0]
 
 ## 9. Known limits and open items
 
-- **The arm's model is several mm off in far poses** (shoulder folded far back, camera sideways): offsets, link
+- The arm's model is several mm off in far poses (shoulder folded far back, camera sideways). Offsets, link
   lengths, joint compliance and a roll error do not explain it; a camera-mount tilt explains part. Measured in
   S5 with wide wrist views; the working region was not measured separately.
-- **The demo was not measured with a ruler**; the joints put the tip within 0.6 mm of the target, and by eye it
+- The demo was not measured with a ruler. The joints put the tip within 0.6 mm of the target, and by eye it
   sat on the clicked corner.
-- **The ZED pose** is from S4's two placements; it holds only while neither the ZED nor the arm moves. The
-  workspace is being rebuilt (light box, backdrop): re-locating the ZED is `so101-handeye relocate` (one board placement, S4's camera mount; README).
+- The ZED pose in `handeye.yaml` is from S4's two placements and holds only while neither the ZED nor the arm
+  moves. `so101-handeye relocate` locates the ZED again from one board placement with S4's camera mount; it
+  was used after the workspace rebuild (light box, backdrop) on 2026-11-09 (README).
 - The demo refuses moves whose straight joint path dips within 2 cm of the table; a lift between points would
   fix it.
 - Moving to rest, the shoulder oscillates ~0.1 deg near zero gravity load; holding still is exact. The
