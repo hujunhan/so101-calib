@@ -50,7 +50,7 @@ Format: date, decided, why, options. Open questions inherited from the series pl
 
 ## 2026-11-06: S2 references: an iPad dot grid, touched with a pointer fixed to the gripper
 
-- **Decided:** S2 fits the joint zero offsets from touches: torque off, the user guides a pointer to dots of a
+- **Decided:** S2 fits the joint zero offsets from touches: torque off, I guide a pointer to dots of a
   grid shown on an iPad (exact pixel pitch), placed at several heights and tilts; the joint angles at each
   touch are recorded. The pointer is something thin and stiff fixed to the gripper; its offset is fitted
   with the joint offsets.
@@ -74,7 +74,7 @@ Format: date, decided, why, options. Open questions inherited from the series pl
 - **Why:** two hand-guided runs (27 and 12 touches) left 3.5-3.8 mm RMS after the fit, against ~1 mm
   expected, and 2-2.7 mm of it vertical although the tip was on the glass: at each touch the arm's shape
   differed from what the encoders report. No geometric extension (link lengths, axis tilts, joint scales)
-  reduced it (3.8 -> 3.7 mm), so it is random per touch. The user had to push the last millimetres, and a
+  reduced it (3.8 -> 3.7 mm), so it is random per touch. I had to push the last millimetres, and a
   limp arm must be held; forces then bend printed parts and open play the encoders do not see. Under servo
   control the arm carries only its weight, as in use, and the S1 servo model flags a pointer that pushes
   (command - measured beyond spring plus band).
@@ -91,7 +91,7 @@ Format: date, decided, why, options. Open questions inherited from the series pl
 - **Decided:** stop the touch calibration. Nothing is written to the joint map; the arm keeps LeRobot's
   calibration. M2 carries the uncalibrated accuracy (about 8 mm RMS, up to ~15 mm, in the touched region) into
   the error budget.
-- **Why:** the user's call after four runs: a toothpick pointer slides in its tape (the fitted tip moved
+- **Why:** my call after four runs: a toothpick pointer slides in its tape (the fitted tip moved
   8.7 mm between runs), hand-guided touches left 3.5-3.8 mm per touch, and two teleoperated runs stopped after
   1-2 touches for the same pointer problem. On a cheap printed arm the result would be offsets known to a
   degree or two; camera-guided work (M3) relies on repeatability and on a hand-eye calibration against this
@@ -103,7 +103,7 @@ Format: date, decided, why, options. Open questions inherited from the series pl
 
 - **Decided:** use the ZED 2 as a plain UVC camera (2560x720 side by side, left half = left eye), like
   LeRobot's OpenCV cameras that M3 will record with. No ZED SDK. The factory calibration
-  (`SN<serial>.conf`, downloaded once from calib.stereolabs.com with the user's consent) is kept in the
+  (`SN<serial>.conf`, downloaded once from calib.stereolabs.com with my consent) is kept in the
   git-ignored `captures/zed/` and compared with our own ChArUco calibration; the serial is never committed.
 - **Why:** M3 records through LeRobot's OpenCV cameras, so that is the path that has to be right. The SDK
   (neural depth, tracking) is a closed multi-GB CUDA dependency; Ubuntu 24.04 + CUDA 13 builds exist, but one
@@ -113,7 +113,7 @@ Format: date, decided, why, options. Open questions inherited from the series pl
 
 ## 2026-11-07: S4 hand-eye from one session: wrist camera, ZED and joint offsets
 
-- **Decided:** the iPad board lies still on the table. The user poses the limp arm once so the wrist camera sees
+- **Decided:** the iPad board lies still on the table. I pose the limp arm once so the wrist camera sees
   it; then the arm (torque on, P = 32, SafeArm) moves itself through ~20 poses around it. One nonlinear fit of
   the reprojection error gives the wrist camera in the gripper (X) and the board in the base (Y), with and
   without joint zero offsets (lift, elbow, wrist_flex); offsets are kept only if they predict held-out views
@@ -121,7 +121,7 @@ Format: date, decided, why, options. Open questions inherited from the series pl
   the board, so no marker on the gripper is needed.
 - **Why:** a nonlinear reprojection fit of X and Y together beats closed-form hand-eye solutions (Ali et al.,
   Sensors 2019); the closed form only starts it. A camera measures without touching, so the joint offsets that
-  S2 could not get from hand-guided touches may come out here at no extra cost. The user has no printer for a
+  S2 could not get from hand-guided touches may come out here at no extra cost. I have no printer for a
   gripper marker, and the iPad is too big to carry.
 - **Options:** poses automatic around a taught pose, or by teleoperation; offsets fitted or not; the ZED by the
   shared board, or by a marker on the gripper.
@@ -130,7 +130,7 @@ Format: date, decided, why, options. Open questions inherited from the series pl
 
 - **Decided:** fit all S4 runs together (one camera mount and one set of offsets, a board placement per run) and
   keep the simplest offset model whose error on a left-out run is within 5 % of the best: elbow_flex only,
-  -7.28 deg. Written into so101-core's joint map the same day (user's decision), with SafeArm limits that keep the
+  -7.28 deg. Written into so101-core's joint map the same day (my decision), with SafeArm limits that keep the
   LeRobot reading in range too.
 - **Why:** per-run fits of lift, elbow and wrist offsets swung by up to 3 deg between runs while predicting each
   other equally well: lift and wrist trade against the camera mount and each other. The elbow alone predicts a
@@ -140,7 +140,7 @@ Format: date, decided, why, options. Open questions inherited from the series pl
 
 ## 2026-11-07: the elbow offset goes into so101-core's joint map
 
-- **Decided (user):** write elbow_flex offset -0.127077 rad into so101-core's `joint_map.yaml`, shift the rest
+- **Decided (by me):** write elbow_flex offset -0.127077 rad into so101-core's `joint_map.yaml`, shift the rest
   pose by the same amount, and make `SafeArm`'s limits the intersection of the URDF range in model angles and in
   LeRobot readings (`JointMap.model_limits`). Checked on the arm with `so101-zero`: at the model's zero the
   forearm is level, at LeRobot's zero it points up.
@@ -154,7 +154,7 @@ Format: date, decided, why, options. Open questions inherited from the series pl
 
 - **Decided:** all wrist-chain fits share one table height across placements. The S5 run with wide wrist views
   is kept as a record (`results/s5/budget_wide_*`); the demo uses S4's ZED pose. After six models failed to
-  explain the far-pose error, the user chose to try the click-to-point demo rather than re-collect S5 with
+  explain the far-pose error, I chose to try the click-to-point demo rather than re-collect S5 with
   working poses only or investigate further.
 - **Why:** two placements seen from few poses had drifted 8-10 mm in height on their own. The far-pose error
   (several mm, shoulder folded back or camera sideways) is outside the poses M3 and M5 use; the demo near the
